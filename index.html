@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>KANGEL.exe — FACTORIAL STREAM!</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+
+  :root {
+    --pink-light: #ffe6f2;
+    --pink-mid: #ff99cc;
+    --pink-dark: #ff3399;
+    --purple-light: #e5ccff;
+    --purple-mid: #9966ff;
+    --purple-dark: #3b1e54;
+    --cyan-light: #ccffff;
+    --cyan-mid: #33ffff;
+    --cyan-dark: #008b8b;
+    --win-bg: #f4eef8;
+    --win-border-light: #ffffff;
+    --win-border-dark: #6b4c8c;
+    --text-dark: #2a153d;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'VT323', monospace;
+    background-color: #241236;
+    background-image: 
+      radial-gradient(#ff99cc 1px, transparent 1px),
+      radial-gradient(#66ffff 1px, #241236 1px);
+    background-size: 32px 32px;
+    background-position: 0 0, 16px 16px;
+    color: var(--text-dark);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  /* Scanline Overlay */
+  .scanlines {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(
+      rgba(18, 16, 16, 0) 50%, 
+      rgba(0, 0, 0, 0.12) 50%
+    );
+    background-size: 100% 4px;
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  /* Main Desktop Area */
+  #desktop {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 8px 10px 42px 10px;
+    gap: 8px;
+    max-width: 680px;
+    width: 100%;
+    margin: 0 auto;
+    height: calc(100vh - 36px);
+  }
+
+  /* Retro Window Component */
+  .win-box {
+    background: var(--win-bg);
+    border: 3px solid var(--purple-dark);
+    box-shadow: 
+      inset 2px 2px 0px var(--win-border-light),
+      inset -2px -2px 0px var(--win-border-dark),
+      4px 4px 0px rgba(26, 10, 42, 0.65);
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .win-titlebar {
+    background: linear-gradient(90deg, #ff66b2, #9966ff, #33cccc);
+    color: #fff;
+    padding: 4px 8px;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 3px solid var(--purple-dark);
+    text-shadow: 1px 1px 0px #2a153d;
+    letter-spacing: 0.5px;
+  }
+
+  .win-controls {
+    display: flex;
+    gap: 3px;
+  }
+
+  .win-btn-deco {
+    width: 12px;
+    height: 12px;
+    background: var(--win-bg);
+    border: 1px solid var(--purple-dark);
+    color: var(--purple-dark);
+    font-size: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+  }
+
+  /* Top Streamer Window (Always Visible) */
+  #stream-window {
+    flex-shrink: 0;
+  }
+
+  .stream-content {
+    display: flex;
+    align-items: center;
+    padding: 6px 10px;
+    gap: 10px;
+    background: linear-gradient(180deg, #ffe6f7 0%, #e0f7ff 100%);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Pixel Room Background Elements */
+  .room-bg {
+    position: absolute;
+    inset: 0;
+    background-image: 
+      linear-gradient(90deg, rgba(255,153,204,0.2) 1px, transparent 1px),
+      linear-gradient(rgba(255,153,204,0.2) 1px, transparent 1px);
+    background-size: 16px 16px;
+    pointer-events: none;
+  }
+
+  .live-badge {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    background: #ff2a6d;
+    color: white;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    padding: 2px 5px;
+    border: 1px solid #2a153d;
+    animation: pulseLive 1.2s infinite;
+    z-index: 2;
+  }
+
+  @keyframes pulseLive {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  #kangel-canvas-wrap {
+    width: 96px;
+    height: 96px;
+    border: 2px solid var(--purple-dark);
+    background: #fff0f8;
+    box-shadow: inset 0 0 8px rgba(255, 102, 178, 0.4);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  canvas#kangel-canvas {
+    width: 92px;
+    height: 92px;
+    image-rendering: pixelated;
+  }
+
+  .stream-info {
+    flex: 1;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .dialogue-box {
+    background: #ffffff;
+    border: 2px solid var(--purple-dark);
+    padding: 6px 8px;
+    font-size: 18px;
+    line-height: 1.15;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    position: relative;
+    box-shadow: 2px 2px 0px rgba(59, 30, 84, 0.25);
+  }
+
+  .dialogue-box::before {
+    content: "";
+    position: absolute;
+    left: -8px;
+    top: 16px;
+    border-top: 6px solid transparent;
+    border-bottom: 6px solid transparent;
+    border-right: 8px solid var(--purple-dark);
+  }
+
+  .stream-stats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+    color: var(--purple-dark);
+    font-weight: bold;
+  }
+
+  .progress-wrap {
+    flex: 1;
+    height: 12px;
+    background: #fff;
+    border: 2px solid var(--purple-dark);
+    margin: 0 8px;
+    padding: 1px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #ff66b2, #33ffff);
+    transition: width 0.3s steps(8);
+  }
+
+  /* Main Learning Window */
+  #main-window {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .stage-tabs {
+    display: flex;
+    background: #dec9f2;
+    border-bottom: 2px solid var(--purple-dark);
+    padding: 3px 4px 0 4px;
+    gap: 3px;
+  }
+
+  .tab-item {
+    flex: 1;
+    text-align: center;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    padding: 5px 2px;
+    background: #cbb0e8;
+    border: 2px solid var(--purple-dark);
+    border-bottom: none;
+    color: #5b3c7a;
+    opacity: 0.7;
+  }
+
+  .tab-item.active {
+    background: var(--win-bg);
+    color: var(--pink-dark);
+    opacity: 1;
+    transform: translateY(2px);
+  }
+
+  .tab-item.done {
+    background: #d4ffff;
+    color: var(--cyan-dark);
+    opacity: 0.9;
+  }
+
+  #panel-body {
+    flex: 1;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+    animation: pixelFade 0.25s steps(4);
+  }
+
+  @keyframes pixelFade {
+    from { opacity: 0.2; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .content-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  h2.pixel-heading {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 12px;
+    color: var(--pink-dark);
+    margin: 0 0 4px 0;
+    line-height: 1.4;
+    text-shadow: 1px 1px 0px #fff;
+  }
+
+  .card-box {
+    background: #ffffff;
+    border: 2px solid var(--purple-dark);
+    padding: 10px 12px;
+    font-size: 20px;
+    line-height: 1.25;
+    box-shadow: 3px 3px 0px rgba(153, 102, 255, 0.3);
+  }
+
+  .formula-highlight {
+    background: var(--cyan-light);
+    border: 2px dashed var(--cyan-dark);
+    padding: 6px 10px;
+    text-align: center;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    color: var(--purple-dark);
+    margin: 4px 0;
+  }
+
+  /* Pixel Buttons */
+  .btn-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    flex-shrink: 0;
+  }
+
+  .pixel-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    padding: 9px 12px;
+    background: #ff99cc;
+    color: var(--purple-dark);
+    border: 2px solid var(--purple-dark);
+    box-shadow: 
+      inset 2px 2px 0px #ffe6f2,
+      inset -2px -2px 0px #cc3385,
+      2px 2px 0px var(--purple-dark);
+    cursor: pointer;
+    transition: transform 0.05s;
+    text-align: center;
+  }
+
+  .pixel-btn:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+  }
+
+  .pixel-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .pixel-btn.cyan {
+    background: #66ffff;
+    box-shadow: 
+      inset 2px 2px 0px #e6ffff,
+      inset -2px -2px 0px #009999,
+      2px 2px 0px var(--purple-dark);
+  }
+
+  .pixel-btn.secondary {
+    background: #e5ccff;
+    box-shadow: 
+      inset 2px 2px 0px #ffffff,
+      inset -2px -2px 0px #8c52cc,
+      2px 2px 0px var(--purple-dark);
+  }
+
+  /* Quiz Options */
+  .options-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .opt-btn {
+    font-family: 'VT323', monospace;
+    font-size: 21px;
+    padding: 7px 10px;
+    background: #fff;
+    border: 2px solid var(--purple-dark);
+    box-shadow: 2px 2px 0px var(--purple-dark);
+    cursor: pointer;
+    text-align: left;
+    color: var(--text-dark);
+  }
+
+  .opt-btn:hover:not(:disabled) {
+    background: var(--pink-light);
+  }
+
+  .opt-btn.correct {
+    background: #99ffcc;
+    border-color: #006633;
+    font-weight: bold;
+  }
+
+  .opt-btn.wrong {
+    background: #ff99aa;
+    border-color: #990022;
+  }
+
+  .feedback-banner {
+    padding: 6px 8px;
+    border: 2px solid var(--purple-dark);
+    font-size: 18px;
+    line-height: 1.2;
+    margin-top: 4px;
+  }
+
+  .feedback-banner.ok {
+    background: #d9ffec;
+    color: #004d26;
+  }
+
+  .feedback-banner.bad {
+    background: #ffe0e6;
+    color: #80001a;
+  }
+
+  /* Reflection Choices */
+  .refl-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .refl-btn {
+    font-family: 'VT323', monospace;
+    font-size: 19px;
+    padding: 7px 10px;
+    background: #fff;
+    border: 2px solid var(--purple-dark);
+    box-shadow: 2px 2px 0px var(--purple-dark);
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .refl-btn:hover {
+    background: var(--cyan-light);
+  }
+
+  /* Bottom Retro Taskbar */
+  #taskbar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 36px;
+    background: #d9c2f0;
+    border-top: 3px solid var(--purple-dark);
+    box-shadow: inset 0 2px 0 #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 8px;
+    z-index: 100;
+  }
+
+  .start-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    background: #ff66b2;
+    color: #fff;
+    border: 2px solid var(--purple-dark);
+    padding: 4px 8px;
+    text-shadow: 1px 1px 0 #2a153d;
+    box-shadow: 1px 1px 0 #2a153d;
+    cursor: pointer;
+  }
+
+  .taskbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .audio-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    background: var(--cyan-light);
+    border: 2px solid var(--purple-dark);
+    padding: 4px 7px;
+    cursor: pointer;
+    color: var(--purple-dark);
+  }
+
+  .clock-box {
+    background: #f4eef8;
+    border: 2px inset var(--win-border-dark);
+    padding: 2px 6px;
+    font-size: 16px;
+    color: var(--purple-dark);
+  }
+
+  .badge-pill {
+    display: inline-block;
+    background: var(--purple-dark);
+    color: #fff;
+    font-family: 'Press Start 2P', monospace;
+    font-size: 7px;
+    padding: 3px 6px;
+    margin-bottom: 4px;
+  }
+
+  @media (max-width: 400px) {
+    .dialogue-box { font-size: 16px; min-height: 48px; }
+    .card-box { font-size: 18px; padding: 8px 10px; }
+    .opt-btn { font-size: 19px; padding: 6px 8px; }
+    h2.pixel-heading { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="scanlines"></div>
+
+<div id="desktop">
+  <!-- TOP STREAMER WINDOW (ALWAYS VISIBLE) -->
+  <div id="stream-window" class="win-box">
+    <div class="win-titlebar">
+      <span>★ KAngel_LiveCam.exe — FACTORIAL STREAM!</span>
+      <div class="win-controls">
+        <div class="win-btn-deco">_</div>
+        <div class="win-btn-deco">□</div>
+        <div class="win-btn-deco">×</div>
+      </div>
+    </div>
+    <div class="stream-content">
+      <div class="room-bg"></div>
+      <div class="live-badge">● ON AIR</div>
+      <div id="kangel-canvas-wrap">
+        <canvas id="kangel-canvas" width="32" height="32"></canvas>
+      </div>
+      <div class="stream-info">
+        <div class="dialogue-box" id="kangel-speech">
+          †BLESS† Selamat datang di stream matematika KAngel! Klik MULAI buat belajar faktorial bareng~
+        </div>
+        <div class="stream-stats">
+          <span id="stage-label">LOBBY</span>
+          <div class="progress-wrap">
+            <div class="progress-fill" id="global-progress"></div>
+          </div>
+          <span id="progress-pct">0%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN LEARNING PANEL -->
+  <div id="main-window" class="win-box">
+    <div class="win-titlebar">
+      <span id="main-win-title">Windose_Study_Pad.exe</span>
+      <div class="win-controls">
+        <div class="win-btn-deco">?</div>
+        <div class="win-btn-deco">×</div>
+      </div>
+    </div>
+    <div class="stage-tabs">
+      <div class="tab-item" id="tab-0">1.MATERI</div>
+      <div class="tab-item" id="tab-1">2.CONTOH</div>
+      <div class="tab-item" id="tab-2">3.UJIAN</div>
+      <div class="tab-item" id="tab-3">4.REFLEKSI</div>
+    </div>
+    <div id="panel-body"></div>
+  </div>
+</div>
+
+<!-- RETRO TASKBAR -->
+<div id="taskbar">
+  <button class="start-btn" onclick="resetPrompt()">† Windose</button>
+  <div class="taskbar-right">
+    <button class="audio-btn" id="bgm-toggle" onclick="toggleAudio()">♪ BGM: OFF</button>
+    <div class="clock-box" id="sys-clock">12:00</div>
+  </div>
+</div>
+
+<script>
+/* =========================================
+   1. PIXEL ART ENGINE FOR KANGEL (32x32)
+   ========================================= */
+const canvas = document.getElementById('kangel-canvas');
+const ctx = canvas.getContext('2d');
+let currentMood = 'happy'; // happy, think, excited, annoyed, angel
+let animFrame = 0;
+
+function drawKAngel(mood, frame) {
+  ctx.clearRect(0, 0, 32, 32);
+  const bob = (frame % 2 === 1) ? 1 : 0;
+
+  // Background Pastel Room Decor
+  ctx.fillStyle = '#ffe6f7';
+  ctx.fillRect(0, 0, 32, 32);
+  // Poster & shelf pixels
+  ctx.fillStyle = '#d9b3ff';
+  ctx.fillRect(2, 3, 6, 8);
+  ctx.fillStyle = '#99ffff';
+  ctx.fillRect(24, 4, 6, 6);
+  ctx.fillStyle = '#ffb3d9';
+  ctx.fillRect(0, 26, 32, 6);
+
+  // Twin-tails Back Hair (Blonde + Pink/Cyan Gradient Tips)
+  ctx.fillStyle = '#fff099';
+  ctx.fillRect(3, 10 + bob, 4, 14);
+  ctx.fillRect(25, 10 + bob, 4, 14);
+  // Pastel tips
+  ctx.fillStyle = '#ff99cc';
+  ctx.fillRect(3, 21 + bob, 4, 4);
+  ctx.fillStyle = '#80ffff';
+  ctx.fillRect(25, 21 + bob, 4, 4);
+
+  // Hair Ribbons
+  ctx.fillStyle = '#ff3399';
+  ctx.fillRect(5, 8 + bob, 3, 3);
+  ctx.fillRect(24, 8 + bob, 3, 3);
+
+  // Sailor Dress / Collar
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(9, 22 + bob, 14, 10);
+  ctx.fillStyle = '#66d9ff';
+  ctx.fillRect(10, 22 + bob, 12, 4);
+  ctx.fillStyle = '#ff66b2';
+  ctx.fillRect(15, 24 + bob, 2, 4); // Ribbon tie
+
+  // Head / Face
+  ctx.fillStyle = '#ffe6d9';
+  ctx.fillRect(9, 9 + bob, 14, 13);
+
+  // Front Bangs
+  ctx.fillStyle = '#fff2a6';
+  ctx.fillRect(8, 6 + bob, 16, 5);
+  ctx.fillRect(9, 11 + bob, 3, 3);
+  ctx.fillRect(20, 11 + bob, 3, 3);
+  ctx.fillRect(14, 11 + bob, 4, 2);
+
+  // Halo (Angel Ring)
+  ctx.fillStyle = '#33ffff';
+  ctx.fillRect(11, 2 + bob, 10, 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(13, 2 + bob, 6, 1);
+
+  // Blush
+  ctx.fillStyle = '#ff80bf';
+  ctx.fillRect(10, 17 + bob, 2, 1);
+  ctx.fillRect(20, 17 + bob, 2, 1);
+
+  // Eyes & Mouth by Mood
+  if (mood === 'happy') {
+    ctx.fillStyle = '#3366ff';
+    ctx.fillRect(11, 14 + bob, 2, 3);
+    ctx.fillRect(19, 14 + bob, 2, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(11, 14 + bob, 1, 1);
+    ctx.fillRect(19, 14 + bob, 1, 1);
+    // Smile
+    ctx.fillStyle = '#ff3385';
+    ctx.fillRect(15, 18 + bob, 2, 2);
+  } else if (mood === 'excited' || mood === 'angel') {
+    // Sparkling star eyes
+    ctx.fillStyle = '#ff3399';
+    ctx.fillRect(11, 14 + bob, 2, 2);
+    ctx.fillRect(19, 14 + bob, 2, 2);
+    ctx.fillStyle = '#33ffff';
+    ctx.fillRect(10, 15 + bob, 1, 1);
+    ctx.fillRect(21, 15 + bob, 1, 1);
+    // Open happy mouth
+    ctx.fillStyle = '#ff3385';
+    ctx.fillRect(14, 18 + bob, 4, 2);
+    // Peace sign hand
+    ctx.fillStyle = '#ffe6d9';
+    ctx.fillRect(22, 21 + bob, 3, 3);
+  } else if (mood === 'think') {
+    ctx.fillStyle = '#3366ff';
+    ctx.fillRect(11, 13 + bob, 2, 3);
+    ctx.fillRect(19, 13 + bob, 2, 3);
+    // Small 'o' mouth
+    ctx.fillStyle = '#cc3366';
+    ctx.fillRect(15, 18 + bob, 2, 2);
+    // Hand on chin
+    ctx.fillStyle = '#ffe6d9';
+    ctx.fillRect(13, 20 + bob, 3, 2);
+  } else if (mood === 'annoyed') {
+    // Cute pouting / > < eyes
+    ctx.fillStyle = '#3b1e54';
+    ctx.fillRect(10, 14 + bob, 3, 1);
+    ctx.fillRect(11, 15 + bob, 2, 1);
+    ctx.fillRect(19, 14 + bob, 3, 1);
+    ctx.fillRect(19, 15 + bob, 2, 1);
+    // Wavy / pouting mouth
+    ctx.fillStyle = '#cc0044';
+    ctx.fillRect(14, 19 + bob, 4, 1);
+    ctx.fillRect(15, 18 + bob, 2, 1);
+    // Comic anger vein
+    ctx.fillStyle = '#ff1a66';
+    ctx.fillRect(21, 9 + bob, 2, 2);
+  }
+}
+
+setInterval(() => {
+  animFrame = (animFrame + 1) % 2;
+  drawKAngel(currentMood, animFrame);
+}, 550);
+
+function setKAngel(mood, text) {
+  currentMood = mood;
+  drawKAngel(currentMood, animFrame);
+  const box = document.getElementById('kangel-speech');
+  box.textContent = text;
+}
+
+/* =========================================
+   2. WEB AUDIO CHIPTUNE SYNTHESIZER (8-BIT)
+   ========================================= */
+let audioCtx = null;
+let bgmPlaying = false;
+let bgmInterval = null;
+let stepIdx = 0;
+
+// Dreamy internet-aesthetic 8-bit melody (frequencies in Hz)
+const melodyNotes = [
+  523.25, 659.25, 783.99, 987.77, 783.99, 659.25, 587.33, 783.99,
+  493.88, 659.25, 783.99, 880.00, 783.99, 659.25, 523.25, 0,
+  440.00, 523.25, 659.25, 783.99, 659.25, 523.25, 493.88, 587.33,
+  523.25, 659.25, 783.99, 1046.50, 987.77, 783.99, 659.25, 0
+];
+
+const bassNotes = [
+  130.81, 0, 196.00, 0, 164.81, 0, 196.00, 0,
+  123.47, 0, 185.00, 0, 146.83, 0, 196.00, 0,
+  110.00, 0, 164.81, 0, 146.83, 0, 174.61, 0,
+  130.81, 0, 196.00, 0, 130.81, 196.00, 261.63, 0
+];
+
+function playTone(freq, duration, type = 'square', vol = 0.035) {
+  if (!audioCtx || !bgmPlaying || freq === 0) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function playSfx(kind) {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'square';
+  gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+  if (kind === 'click') {
+    osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+    osc.frequency.setValueAtTime(1174, audioCtx.currentTime + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.09);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.09);
+  } else if (kind === 'good') {
+    osc.frequency.setValueAtTime(523, audioCtx.currentTime);
+    osc.frequency.setValueAtTime(659, audioCtx.currentTime + 0.07);
+    osc.frequency.setValueAtTime(1046, audioCtx.currentTime + 0.14);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.25);
+  } else if (kind === 'bad') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(240, audioCtx.currentTime);
+    osc.frequency.setValueAtTime(160, audioCtx.currentTime + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.25);
+  }
+}
+
+function startBGM() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (bgmPlaying) return;
+  bgmPlaying = true;
+  document.getElementById('bgm-toggle').textContent = '♪ BGM: ON';
+  bgmInterval = setInterval(() => {
+    playTone(melodyNotes[stepIdx], 0.22, 'square', 0.028);
+    playTone(bassNotes[stepIdx], 0.26, 'triangle', 0.045);
+    stepIdx = (stepIdx + 1) % melodyNotes.length;
+  }, 240);
+}
+
+function toggleAudio() {
+  if (!bgmPlaying) {
+    startBGM();
+  } else {
+    bgmPlaying = false;
+    clearInterval(bgmInterval);
+    document.getElementById('bgm-toggle').textContent = '♪ BGM: OFF';
+  }
+}
+
+/* =========================================
+   3. GAME CURRICULUM DATA
+   ========================================= */
+const materiPages = [
+  {
+    title: "1/5: Pengertian Faktorial",
+    body: "Faktorial adalah hasil perkalian semua bilangan bulat positif secara berurutan dari bilangan tersebut turun sampai angka 1.",
+    highlight: "Konsep: Mengalikan mundur hingga 1",
+    mood: "happy",
+    speech: "Gampang banget kok! Intinya tinggal kaliin mundur sampai mentok di angka 1~"
+  },
+  {
+    title: "2/5: Simbol Faktorial (!)",
+    body: "Dalam matematika, faktorial ditulis menggunakan tanda seru ( ! ) di belakang bilangan bulat non-negatif n.",
+    highlight: "n! dibaca: "n faktorial"",
+    mood: "excited",
+    speech: "Tanda seru (!) di sini bukan berarti KAngel lagi teriak ya, tapi simbol faktorial!"
+  },
+  {
+    title: "3/5: Rumus Umum Faktorial",
+    body: "Untuk setiap bilangan asli n, nilai n! dihitung dengan mengalikan n dengan bilangan-bilangan sebelumnya hingga 1.",
+    highlight: "n! = n × (n - 1) × (n - 2) × ... × 1",
+    mood: "think",
+    speech: "Catat rumusnya baik-baik di otakmu ya, penonton setia KAngel!"
+  },
+  {
+    title: "4/5: Ketentuan 0! dan 1!",
+    body: "Ada dua nilai khusus yang wajib dihafal dalam faktorial karena menjadi dasar perhitungan kombinatorika:",
+    highlight: "0! = 1   dan   1! = 1",
+    mood: "happy",
+    speech: "Ingat ya! Nol faktorial (0!) itu hasilnya 1, bukan 0! Jangan sampai ketukar~"
+  },
+  {
+    title: "5/5: Contoh Sederhana",
+    body: "Misalnya kita ingin menghitung nilai dari 4! (empat faktorial), maka kita kalikan mundur dari 4 sampai 1:",
+    highlight: "4! = 4 × 3 × 2 × 1 = 24",
+    mood: "excited",
+    speech: "4 × 3 = 12, dikali 2 = 24, dikali 1 tetap 24! Siap masuk ke contoh soal?"
+  }
+];
+
+const contohPages = [
+  {
+    num: 1,
+    question: "Hitunglah nilai dari 5! + 0!",
+    steps: [
+      "Langkah 1: Hitung 5! = 5 × 4 × 3 × 2 × 1 = 120",
+      "Langkah 2: Ingat ketentuan khusus bahwa 0! = 1",
+      "Langkah 3: Jumlahkan hasilnya → 120 + 1 = 121"
+    ],
+    speechIntro: "Coba baca soal nomor 1 dulu, lalu klik Lihat Pembahasan kalau sudah siap!",
+    speechSolved: "Tadaa! 5! itu 120 ditambah 0! yang bernilai 1, jadi totalnya 121!"
+  },
+  {
+    num: 2,
+    question: "Tentukan hasil penyederhanaan dari  6! / 4!",
+    steps: [
+      "Langkah 1: Uraikan pembilang → 6! = 6 × 5 × 4!",
+      "Langkah 2: Coret 4! pada pembilang dan penyebut",
+      "Langkah 3: Hitung sisanya → 6 × 5 = 30"
+    ],
+    speechIntro: "Soal kedua pakai pembagian! Tidak perlu dihitung semua dari awal lho~",
+    speechSolved: "Pintar! Cukup coret 4!-nya biar hemat waktu dan tidak capek ngitung!"
+  }
+];
+
+const ujianQuestions = [
+  {
+    q: "1. Nilai dari 3! adalah ...",
+    options: ["3", "6", "9", "12"],
+    ans: 1,
+    explain: "3! = 3 × 2 × 1 = 6."
+  },
+  {
+    q: "2. Hasil dari 0! + 1! + 2! adalah ...",
+    options: ["3", "4", "2", "5"],
+    ans: 1,
+    explain: "0! = 1, 1! = 1, dan 2! = 2 × 1 = 2. Jadi 1 + 1 + 2 = 4."
+  },
+  {
+    q: "3. Nilai dari  5! / 3!  adalah ...",
+    options: ["15", "20", "60", "5"],
+    ans: 1,
+    explain: "5! / 3! = (5 × 4 × 3!) / 3! = 5 × 4 = 20."
+  },
+  {
+    q: "4. Jika n! = 24, maka nilai n yang memenuhi adalah ...",
+    options: ["3", "4", "5", "6"],
+    ans: 1,
+    explain: "4! = 4 × 3 × 2 × 1 = 24, sehingga n = 4."
+  },
+  {
+    q: "5. Hasil dari  4! - 3!  adalah ...",
+    options: ["1", "6", "18", "21"],
+    ans: 2,
+    explain: "4! = 24 dan 3! = 6. Maka 24 - 6 = 18."
+  }
+];
+
+const reflectionQuestions = [
+  {
+    q: "Refleksi 1/3: Bagaimana pemahamanmu tentang konsep dasar dan simbol faktorial (!) sekarang?",
+    choices: [
+      "Sangat paham! Aku mengerti cara mengalikan mundur hingga 1.",
+      "Cukup paham, tapi perlu sedikit latihan lagi.",
+      "Masih agak bingung dengan simbol dan urutannya."
+    ]
+  },
+  {
+    q: "Refleksi 2/3: Apakah kamu sudah ingat mengapa dan berapa nilai dari 0! serta 1!?",
+    choices: [
+      "Ingat banget! Keduanya bernilai 1.",
+      "Baru ingat setelah mengerjakan ujian tadi.",
+      "Perlu kubaca ulang catatan materinya."
+    ]
+  },
+  {
+    q: "Refleksi 3/3: Bagian mana yang paling seru selama belajar bareng KAngel hari ini?",
+    choices: [
+      "Menyederhanakan pembagian faktorial (coret-coret!).",
+      "Menjawab tantangan ujian satu per satu.",
+      "Semuanya seru karena ditemani stream KAngel!"
+    ]
+  }
+];
+
+/* =========================================
+   4. SESSION STATE & RENDER CONTROLLER
+   ========================================= */
+let state = {
+  stage: 'intro', // intro, materi, contoh, ujian, ujian_result, refleksi, finish
+  materiIdx: 0,
+  contohIdx: 0,
+  contohRevealed: false,
+  ujianIdx: 0,
+  ujianSelected: null,
+  score: 0,
+  correctCount: 0,
+  wrongCount: 0,
+  reflIdx: 0,
+  reflAnswers: []
+};
+
+function updateProgress() {
+  // Total steps: 5 materi + 2 contoh + 5 ujian + 3 refleksi = 15 steps
+  let completed = 0;
+  if (state.stage === 'materi') completed = state.materiIdx;
+  else if (state.stage === 'contoh') completed = 5 + state.contohIdx;
+  else if (state.stage === 'ujian') completed = 7 + state.ujianIdx;
+  else if (state.stage === 'ujian_result') completed = 12;
+  else if (state.stage === 'refleksi') completed = 12 + state.reflIdx;
+  else if (state.stage === 'finish') completed = 15;
+
+  const pct = Math.round((completed / 15) * 100);
+  document.getElementById('global-progress').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = pct + '%';
+
+  const stageNames = {
+    intro: 'LOBBY',
+    materi: 'MATERI',
+    contoh: 'CONTOH',
+    ujian: 'UJIAN',
+    ujian_result: 'HASIL',
+    refleksi: 'REFLEKSI',
+    finish: 'SELESAI'
+  };
+  document.getElementById('stage-label').textContent = stageNames[state.stage];
+
+  // Update Tabs
+  const tabs = ['materi', 'contoh', 'ujian', 'refleksi'];
+  const currentOrder = tabs.indexOf(state.stage === 'ujian_result' ? 'ujian' : state.stage);
+  for (let i = 0; i < 4; i++) {
+    const el = document.getElementById('tab-' + i);
+    el.className = 'tab-item';
+    if (state.stage === 'finish' || (currentOrder > i)) el.classList.add('done');
+    else if (currentOrder === i) el.classList.add('active');
+  }
+}
+
+function render() {
+  updateProgress();
+  const panel = document.getElementById('panel-body');
+  panel.style.animation = 'none';
+  panel.offsetHeight; // trigger reflow
+  panel.style.animation = 'pixelFade 0.25s steps(4)';
+
+  if (state.stage === 'intro') {
+    panel.innerHTML = `
+      <div class="content-area">
+        <div class="badge-pill">INTERNET ANGEL MATH STREAM</div>
+        <h2 class="pixel-heading">KANGEL.exe — FACTORIAL STREAM!</h2>
+        <div class="card-box">
+          Halo penonton! Hari ini KAngel bakal ngajarin materi <b>Faktorial (!)</b> langkah demi langkah.<br><br>
+          Alur stream hari ini:<br>
+          ① 5 Halaman Materi &nbsp; ② 2 Contoh Soal<br>
+          ③ 5 Soal Ujian &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ④ 3 Refleksi Diri
+        </div>
+      </div>
+      <div class="btn-row" style="justify-content: flex-end;">
+        <button class="pixel-btn cyan" onclick="startStream()">▶ MULAI STREAM!</button>
+      </div>
+    `;
+  }
+
+  else if (state.stage === 'materi') {
+    const m = materiPages[state.materiIdx];
+    setKAngel(m.mood, m.speech);
+    panel.innerHTML = `
+      <div class="content-area">
+        <div class="badge-pill">TAHAP 1: MATERI</div>
+        <h2 class="pixel-heading">${m.title}</h2>
+        <div class="card-box">
+          ${m.body}
+          <div class="formula-highlight">${m.highlight}</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="pixel-btn secondary" onclick="prevMateri()" ${state.materiIdx === 0 ? 'disabled' : ''}>◀ BACK</button>
+        <button class="pixel-btn cyan" onclick="nextMateri()">${state.materiIdx === materiPages.length - 1 ? 'KE CONTOH SOAL ▶' : 'NEXT ▶'}</button>
+      </div>
+    `;
+  }
+
+  else if (state.stage === 'contoh') {
+    const c = contohPages[state.contohIdx];
+    if (!state.contohRevealed) {
+      setKAngel('think', c.speechIntro);
+    } else {
+      setKAngel('excited', c.speechSolved);
+    }
+
+    let stepsHtml = '';
+    if (state.contohRevealed) {
+      stepsHtml = `
+        <div class="card-box" style="background:#f2ffff; margin-top:6px;">
+          <b>Pembahasan:</b><br>
+          ${c.steps.map(s => `• ${s}`).join('<br>')}
+        </div>
+      `;
+    }
+
+    panel.innerHTML = `
+      <div class="content-area">
+        <div class="badge-pill">TAHAP 2: CONTOH SOAL (${c.num}/2)</div>
+        <h2 class="pixel-heading">Contoh Soal #${c.num}</h2>
+        <div class="card-box">
+          <b>Pertanyaan:</b><br>${c.question}
+        </div>
+        ${stepsHtml}
+      </div>
+      <div class="btn-row" style="justify-content: flex-end;">
+        ${!state.contohRevealed 
+          ? `<button class="pixel-btn" onclick="revealContoh()">★ Lihat Pembahasan</button>`
+          : `<button class="pixel-btn cyan" onclick="nextContoh()">${state.contohIdx === contohPages.length - 1 ? 'MULAI UJIAN ▶' : 'Soal Berikutnya ▶'}</button>`
+        }
+      </div>
+    `;
+  }
+
+  else if (state.stage === 'ujian') {
+    const u = ujianQuestions[state.ujianIdx];
+    const answered = state.ujianSelected !== null;
+
+    let optionsHtml = u.options.map((opt, idx) => {
+      let cls = 'opt-btn';
+      if (answered) {
+        if (idx === u.ans) cls += ' correct';
+        else if (idx === state.ujianSelected) cls += ' wrong';
+      }
+      const label = ['A', 'B', 'C', 'D'][idx];
+      return `<button class="${cls}" onclick="answerUjian(${idx})" ${answered ? 'disabled' : ''}><b>${label}.</b> ${opt}</button>`;
+    }).join('');
+
+    let feedbackHtml = '';
+    if (answered) {
+      const isRight = state.ujianSelected === u.ans;
+      feedbackHtml = `
+        <div class="feedback-banner ${isRight ? 'ok' : 'bad'}">
+          <b>${isRight ? '✔ BENAR!' : '✖ KURANG TEPAT!'}</b> ${u.explain}
+        </div>
+      `;
+    }
+
+    panel.innerHTML = `
+      <div class="content-area">
+        <div class="badge-pill">TAHAP 3: UJIAN (${state.ujianIdx + 1}/5)</div>
+        <div class="card-box">
+          <b>${u.q}</b>
+          <div class="options-grid">${optionsHtml}</div>
+        </div>
+        ${feedbackHtml}
+      </div>
+      <div class="btn-row" style="justify-content: flex-end;">
+        ${answered ? `<button class="pixel-btn cyan" onclick="nextUjian()">${state.ujianIdx === ujianQuestions.length - 1 ? 'LIHAT HASIL ▶' : 'Lanjut ▶'}</button>` : ''}
+      </div>
+    `;
+  }
+
+  else if (state.stage === 'ujian_result') {
+    const finalScore = state.correctCount * 20;
+    if (finalScore >= 80) {
+      setKAngel('angel', `†BLESS† Keren banget! Skor kamu ${finalScore}! Penonton terbaik KAngel~`);
+    } else if (finalScore >= 60) {
+      setKAngel('happy', `Lumayan! Skor kamu ${finalScore}. Sedikit lagi menuju nilai sempurna!`);
+    } else {
+      setKAngel('annoyed', `Hmph! Skor kamu ${finalScore}. Nanti ulangi lagi biar makin jago ya!`);
+    }
+
+    panel.innerHTML = `
+      <div class="content-area">
+        <div class="badge-pill">HASIL UJIAN FAKTORIAL</div>
+        <h2 class="pixel-heading">Skor Akhir: ${finalScore} / 100</h2>
+        <div class="card-box">
+          • Jumlah Soal: <b>5 Soal</b><br>
+          • Jawaban Benar: <b style="color:#008040;">${state.correctCount}</b><br>
+          • Jawaban Salah: <b style="color:#cc0033;">${state.wrongCount}</b>
+        </div>
+      </div>
+      <div class="btn-row" style="justify-content: flex-end;">
+        <button class="pixel-btn cyan" onclick="startRefleksi()">LANJUT KE REFLEKSI ▶</button>
+      </div>
+    `;
+  }
+
+  else if (state.stage === 'refleksi') {
+    const r = reflectionQuestions[state.reflIdx];
+    setKAngel('think', 'Jawab jujur ya, KAngel pengen tahu sejauh mana kamu paham materi ini~');
+    const choicesHtml = r.choices.map((ch, idx) => `
+      <button class="refl-btn" onclick="answerRefleksi(${idx})">▸ ${ch}</button>
+    `).join('');
+
+    panel.innerHTML = `
+      <div class="content-area">
+        <div class="badge-pill">TAHAP 4: REFLEKSI (${state.reflIdx + 1}/3)</div>
+        <div class="card-box">
+          <b>${r.q}</b>
+        </div>
+        <div class="refl-list">${choicesHtml}</div>
+      </div>
+      <div class="btn-row"></div>
+    `;
+  }
+
+  else if (state.stage === 'finish') {
+    const finalScore = state.correctCount * 20;
+    setKAngel('angel', '†BLESS† Terima kasih sudah nonton stream belajar KAngel! Sampai jumpa di stream berikutnya~');
+    panel.innerHTML = `
+      <div class="content-area">
+        <div class="badge-pill">STREAM SELESAI ★</div>
+        <h2 class="pixel-heading">Ringkasan Belajar Kamu</h2>
+        <div class="card-box" style="font-size:18px;">
+          • Skor Ujian: <b>${finalScore}</b> (${state.correctCount} Benar, ${state.wrongCount} Salah)<br>
+          • Pemahaman: <i>"${state.reflAnswers[0]}"</i><br>
+          • Ingatan 0! & 1!: <i>"${state.reflAnswers[1]}"</i><br>
+          <div class="formula-highlight" style="margin-top:6px;">"Matematika itu mudah kalau ditemani KAngel! †BLESS†"</div>
+        </div>
+      </div>
+      <div class="btn-row" style="justify-content: flex-end;">
+        <button class="pixel-btn" onclick="restartAll()">↻ ULANGI STREAM</button>
+      </div>
+    `;
+  }
+}
+
+/* =========================================
+   5. NAVIGATION & INTERACTION HANDLERS
+   ========================================= */
+function startStream() {
+  playSfx('click');
+  startBGM();
+  state.stage = 'materi';
+  state.materiIdx = 0;
+  render();
+}
+
+function prevMateri() {
+  if (state.materiIdx > 0) {
+    playSfx('click');
+    state.materiIdx--;
+    render();
+  }
+}
+
+function nextMateri() {
+  playSfx('click');
+  if (state.materiIdx < materiPages.length - 1) {
+    state.materiIdx++;
+  } else {
+    state.stage = 'contoh';
+    state.contohIdx = 0;
+    state.contohRevealed = false;
+  }
+  render();
+}
+
+function revealContoh() {
+  playSfx('good');
+  state.contohRevealed = true;
+  render();
+}
+
+function nextContoh() {
+  playSfx('click');
+  if (state.contohIdx < contohPages.length - 1) {
+    state.contohIdx++;
+    state.contohRevealed = false;
+  } else {
+    state.stage = 'ujian';
+    state.ujianIdx = 0;
+    state.ujianSelected = null;
+    setKAngel('think', 'Waktunya ujian! Fokus dan pilih jawaban yang paling tepat ya~');
+  }
+  render();
+}
+
+function answerUjian(idx) {
+  if (state.ujianSelected !== null) return;
+  state.ujianSelected = idx;
+  const u = ujianQuestions[state.ujianIdx];
+  if (idx === u.ans) {
+    state.correctCount++;
+    playSfx('good');
+    setKAngel('excited', 'Yatta! Jawabanmu benar! KAngel bangga sama kamu~');
+  } else {
+    state.wrongCount++;
+    playSfx('bad');
+    setKAngel('annoyed', 'Eh?! Salah tau! Coba cek lagi pembahasannya di bawah ini!');
+  }
+  render();
+}
+
+function nextUjian() {
+  playSfx('click');
+  if (state.ujianIdx < ujianQuestions.length - 1) {
+    state.ujianIdx++;
+    state.ujianSelected = null;
+    setKAngel('think', `Soal nomor ${state.ujianIdx + 1}! Ayo hitung pelan-pelan~`);
+  } else {
+    state.stage = 'ujian_result';
+  }
+  render();
+}
+
+function startRefleksi() {
+  playSfx('click');
+  state.stage = 'refleksi';
+  state.reflIdx = 0;
+  state.reflAnswers = [];
+  render();
+}
+
+function answerRefleksi(choiceIdx) {
+  playSfx('click');
+  const r = reflectionQuestions[state.reflIdx];
+  state.reflAnswers.push(r.choices[choiceIdx]);
+  if (state.reflIdx < reflectionQuestions.length - 1) {
+    state.reflIdx++;
+  } else {
+    state.stage = 'finish';
+  }
+  render();
+}
+
+function restartAll() {
+  playSfx('click');
+  state = {
+    stage: 'materi',
+    materiIdx: 0,
+    contohIdx: 0,
+    contohRevealed: false,
+    ujianIdx: 0,
+    ujianSelected: null,
+    score: 0,
+    correctCount: 0,
+    wrongCount: 0,
+    reflIdx: 0,
+    reflAnswers: []
+  };
+  render();
+}
+
+function resetPrompt() {
+  playSfx('click');
+  state.stage = 'intro';
+  setKAngel('happy', '†BLESS† Kembali ke layar awal! Klik MULAI buat main lagi~');
+  render();
+}
+
+// Clock updater
+function updateClock() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  document.getElementById('sys-clock').textContent = `${hh}:${mm}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// Initial render
+drawKAngel('happy', 0);
+render();
+</script>
+</body>
+</html>
